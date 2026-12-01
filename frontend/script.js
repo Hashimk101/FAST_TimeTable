@@ -1028,27 +1028,33 @@ form.addEventListener('submit', async (e) => {
 });
 
 function syncScheduleContextUI() {
-    const contextCard = document.getElementById('drawer-context-card');
-    const emptyCard = document.getElementById('drawer-empty-card');
-    const contextAvatar = document.getElementById('drawer-context-avatar');
-    const contextTitle = document.getElementById('drawer-context-title');
-    const contextSub = document.getElementById('drawer-context-sub');
     const exportNavItem = document.getElementById('nav-item-export');
-
-    if (lastConfig) {
-        const titleParts = [lastConfig.batch, lastConfig.course, lastConfig.section].filter(Boolean);
-        const courseCount = (lastConfig.subjects?.length || 0) + (lastConfig.repeat_courses?.length || 0);
-        if (contextCard) contextCard.style.display = 'flex';
-        if (emptyCard) emptyCard.style.display = 'none';
-        if (contextAvatar) contextAvatar.textContent = (lastConfig.course || lastConfig.batch || 'S').charAt(0).toUpperCase();
-        if (contextTitle) contextTitle.textContent = titleParts.join(' · ') || 'Configured Schedule';
-        if (contextSub) contextSub.textContent = `${courseCount} ${courseCount === 1 ? 'course' : 'courses'} selected`;
-        if (exportNavItem) exportNavItem.style.display = 'flex';
-    } else {
-        if (contextCard) contextCard.style.display = 'none';
-        if (emptyCard) emptyCard.style.display = 'flex';
-        if (exportNavItem) exportNavItem.style.display = 'none';
+    if (exportNavItem) {
+        exportNavItem.style.display = lastConfig ? 'flex' : 'none';
     }
+
+    const classCard = document.getElementById('drawer-class-card');
+    const classAvatar = document.getElementById('drawer-class-avatar');
+    const classTitle = document.getElementById('drawer-class-title');
+    const classMeta = document.getElementById('drawer-class-meta');
+    if (!classCard) return;
+
+    if (!lastConfig) {
+        classCard.hidden = true;
+        return;
+    }
+
+    const parts = [lastConfig.batch, lastConfig.course, lastConfig.section]
+        .map(v => (v || '').trim())
+        .filter(Boolean);
+
+    const courseCount = (lastConfig.subjects?.length || 0) + (lastConfig.repeat_courses?.length || 0);
+    const monogramSource = (lastConfig.course || lastConfig.batch || 'S').trim();
+
+    if (classAvatar) classAvatar.textContent = monogramSource.charAt(0).toUpperCase();
+    if (classTitle) classTitle.textContent = parts.join(' · ') || 'Active Schedule';
+    if (classMeta) classMeta.textContent = `${courseCount} ${courseCount === 1 ? 'course' : 'courses'}`;
+    classCard.hidden = false;
 }
 
 // Load preferences on startup
@@ -1815,7 +1821,6 @@ checkUpcomingClassesForNotification();
     const closeDrawerBtn = document.getElementById('close-drawer-btn');
     const headerSearchBtn = document.getElementById('header-search-btn');
     const mobileRoomsBtn = document.getElementById('mobile-nav-rooms-btn');
-    const drawerSetupBtn = document.getElementById('drawer-btn-setup');
     const roomsModal = document.getElementById('rooms-modal');
     const closeRoomsModalBtn = document.getElementById('close-rooms-modal-btn');
     const findRoomsBtn = document.getElementById('find-rooms-btn');
@@ -1852,10 +1857,6 @@ checkUpcomingClassesForNotification();
 
     headerSearchBtn?.addEventListener('click', () => openFacultyModal());
     mobileRoomsBtn?.addEventListener('click', () => openRoomsModal());
-    drawerSetupBtn?.addEventListener('click', () => {
-        closeDrawer();
-        openModal();
-    });
 
     // Swipe right to dismiss
     let touchStartX = 0;

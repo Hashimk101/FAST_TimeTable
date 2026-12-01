@@ -1170,7 +1170,8 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .mobile-header-date {
@@ -2005,18 +2006,12 @@ button, .mwd, .segment-btn, .room-chip, .pill, .mobile-nav-btn {
 .drawer-header{padding:16px 18px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border-color)}
 .drawer-title{font-size:1.05rem;font-weight:600;letter-spacing:-0.02em;color:var(--text-primary)}
 .drawer-body{flex:1;padding:14px 16px;overflow-y:auto;overscroll-behavior:contain}
-.drawer-profile-card{display:flex;align-items:center;gap:12px;padding:14px;margin-bottom:12px;background:var(--surface-hover);border:1px solid var(--border-color);border-radius:var(--r-md)}
-.drawer-profile-avatar{width:40px;height:40px;border-radius:50%;background:var(--accent);color:var(--accent-contrast);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1rem;letter-spacing:-0.02em;flex-shrink:0}
-.drawer-profile-info{display:flex;flex-direction:column;min-width:0;flex:1}
-.drawer-profile-name{font-size:0.9rem;font-weight:650;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.drawer-profile-email{font-size:0.75rem;color:var(--text-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
-.drawer-profile-role-badge{display:inline-block;align-self:flex-start;margin-top:4px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:600;background:var(--accent-subtle);color:var(--accent);border:1px solid var(--accent-line)}
-.drawer-guest-card{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface-hover));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--border-color));border-radius:var(--r-md)}
-.drawer-guest-avatar{width:36px;height:36px;border-radius:50%;background:var(--surface-color);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--border-color)}
-.drawer-guest-info{display:flex;flex-direction:column;min-width:0;flex:1}
-.drawer-guest-title{font-size:0.85rem;font-weight:650;color:var(--text-primary)}
-.drawer-guest-sub{font-size:0.72rem;color:var(--text-tertiary);margin-top:1px}
-.drawer-signin-btn{padding:6px 12px;min-height:36px;border-radius:var(--r-sm);background:var(--accent);color:var(--accent-contrast);border:none;font-family:inherit;font-size:0.76rem;font-weight:650;cursor:pointer;flex-shrink:0}
+.drawer-class-card{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;background:var(--bg-color);border:1px solid var(--border-color);border-radius:var(--r-md)}
+.drawer-class-card[hidden]{display:none}
+.drawer-class-avatar{width:34px;height:34px;border-radius:var(--r-sm);background:var(--accent-subtle);color:var(--accent);border:1px solid var(--accent-line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9rem;letter-spacing:-0.02em;flex-shrink:0}
+.drawer-class-info{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
+.drawer-class-title{font-size:0.86rem;font-weight:650;color:var(--text-primary);letter-spacing:-0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer-class-meta{font-size:0.72rem;font-weight:500;color:var(--text-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .drawer-nav-list{display:flex;flex-direction:column;gap:6px}
 .drawer-section-label{font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-tertiary);padding:8px 2px 2px}
 .drawer-nav-item{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--bg-color);border:1px solid var(--border-color);border-radius:var(--r-md);color:var(--text-primary);font-family:inherit;font-size:0.86rem;font-weight:500;cursor:pointer;min-height:44px;transition:background-color 0.15s ease,border-color 0.15s ease,transform 0.1s ease}
@@ -2060,7 +2055,6 @@ button, .mwd, .segment-btn, .room-chip, .pill, .mobile-nav-btn {
 .rooms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;max-height:200px;overflow-y:auto;padding:2px}
 .room-chip{display:flex;align-items:center;justify-content:center;padding:8px 6px;background:var(--bg-color);border:1px solid var(--border-color);border-radius:var(--r-sm);font-size:0.8rem;font-weight:600;color:var(--text-primary);transition:transform 0.12s ease,border-color 0.12s ease}
 .room-chip:hover{border-color:var(--accent);transform:translateY(-1px)}
-@media (max-width: 768px) { #nav-item-config { display: none !important; } }
 
 /* === Announcement Mode Extras === */
 .announcements-modal-content{max-width:540px}
