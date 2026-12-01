@@ -1,3 +1,12 @@
+function logDeveloperSignature() {
+    if (typeof console === 'undefined' || typeof console.info !== 'function') return;
+    console.info(
+        '%c FAST Timetable %c Built by Hashim Khushal Khan\nGitHub: https://github.com/Hashimk101\nLinkedIn: https://www.linkedin.com/in/hashim-khushal-khan/',
+        'background:#A85A32;color:#FFFFFF;font-weight:700;padding:2px 8px;border-radius:4px;',
+        'color:#756D65;font-weight:600;'
+    );
+}
+
 // === Theme Toggling ===
 const html = document.documentElement;
 const themeToggleBtn = document.getElementById('theme-toggle');
@@ -248,25 +257,49 @@ modal.addEventListener('keydown', (e) => {
     }
 });
 
-// Close on Escape
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.classList.contains('active')) {
-        closeModal();
-    }
-});
-
 // === Keyboard Shortcuts ===
 document.addEventListener('keydown', (e) => {
-    // Don't fire shortcuts when typing in inputs
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-    // Don't hijack Ctrl/Cmd shortcuts (Ctrl+C = copy, etc.)
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    
-    if (e.key === 'c' || e.key === 'C') {
-        openModal();
+    if (e.key === 'Escape') {
+        const drawerOverlay = document.getElementById('drawer-overlay');
+        if (drawerOverlay?.classList.contains('active')) {
+            drawerOverlay.classList.remove('active');
+            drawerOverlay.setAttribute('aria-hidden', 'true');
+            document.getElementById('menu-toggle-btn')?.setAttribute('aria-expanded', 'false');
+            document.getElementById('mobile-drawer-btn')?.setAttribute('aria-expanded', 'false');
+            return;
+        }
+        if (modal.classList.contains('active')) { closeModal(); return; }
+        ['rooms-modal', 'announcements-modal', 'faculty-modal'].forEach(id => {
+            document.getElementById(id)?.classList.remove('active');
+        });
+        return;
     }
-    if (e.key === 't' || e.key === 'T') {
+    // Don't fire shortcuts when typing in inputs
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        window._openFacultyModal?.();
+        return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    if (e.key === '/') {
+        e.preventDefault();
+        window._openFacultyModal?.();
+    } else if (e.key === 'c' || e.key === 'C') {
+        openModal();
+    } else if (e.key === 'r' || e.key === 'R') {
+        window._openRoomsModal?.();
+    } else if (e.key === 'm' || e.key === 'M') {
+        const drawerOverlay = document.getElementById('drawer-overlay');
+        const isOpen = drawerOverlay?.classList.contains('active');
+        drawerOverlay?.classList.toggle('active', !isOpen);
+        drawerOverlay?.setAttribute('aria-hidden', isOpen ? 'true' : 'false');
+        document.getElementById('menu-toggle-btn')?.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+        document.getElementById('mobile-drawer-btn')?.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+    } else if (e.key === 't' || e.key === 'T') {
         themeToggleBtn.click();
+        syncMobileThemeIcons();
     }
 });
 
@@ -368,7 +401,7 @@ async function fetchDecoded(url, versionId = currentAppVersion, timeoutMs = 3500
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     const vParam = versionId || currentAppVersion;
-    const queryParam = vParam ? `?v=${encodeURIComponent(vParam)}` : '';
+    const queryParam = vParam ? `v=${encodeURIComponent(vParam)}` : '';
     const fullUrl = url + (queryParam ? (url.includes('?') ? '&' : '?') + queryParam : '');
 
     try {
@@ -795,7 +828,8 @@ async function checkForTimetableUpdates(force = false) {
         if (!serverVersion) return;
 
         const localVersion = localStorage.getItem('cachedTimetableVersion');
-        if (localVersion && String(localVersion) === String(serverVersion)) {
+        const cacheFormatVersion = localStorage.getItem('cachedTimetableFormat');
+        if (cacheFormatVersion === '2' && localVersion && String(localVersion) === String(serverVersion)) {
             return; // No updates needed
         }
 
@@ -807,6 +841,7 @@ async function checkForTimetableUpdates(force = false) {
 
         localStorage.setItem('cachedTimetable', newTimetableStr);
         localStorage.setItem('cachedTimetableVersion', String(serverVersion));
+        localStorage.setItem('cachedTimetableFormat', '2');
 
         if (oldTimetableStr !== newTimetableStr) {
             renderTimetable(updatedTimetable);
@@ -884,6 +919,7 @@ form.addEventListener('submit', async (e) => {
         
         if (mergedTimetable) {
             lastConfig = currentConfig;
+            syncScheduleContextUI();
             
             // Save preferences safely
             safeSetStorage('batch', batch);
@@ -976,6 +1012,7 @@ form.addEventListener('submit', async (e) => {
             const offParts = [lastConfig.course, lastConfig.section].filter(Boolean);
             const offLabel = offParts.length ? offParts.join('-') : (lastConfig.course || lastConfig.batch || 'Configure');
             openBtn.innerHTML = `${gearSvg} ${offLabel}`;
+            syncScheduleContextUI();
             document.getElementById('empty-state').style.display = 'none';
             document.getElementById('week-grid').style.display = 'grid';
             closeModal();
@@ -990,8 +1027,33 @@ form.addEventListener('submit', async (e) => {
     }
 });
 
+function syncScheduleContextUI() {
+    const contextCard = document.getElementById('drawer-context-card');
+    const emptyCard = document.getElementById('drawer-empty-card');
+    const contextAvatar = document.getElementById('drawer-context-avatar');
+    const contextTitle = document.getElementById('drawer-context-title');
+    const contextSub = document.getElementById('drawer-context-sub');
+    const exportNavItem = document.getElementById('nav-item-export');
+
+    if (lastConfig) {
+        const titleParts = [lastConfig.batch, lastConfig.course, lastConfig.section].filter(Boolean);
+        const courseCount = (lastConfig.subjects?.length || 0) + (lastConfig.repeat_courses?.length || 0);
+        if (contextCard) contextCard.style.display = 'flex';
+        if (emptyCard) emptyCard.style.display = 'none';
+        if (contextAvatar) contextAvatar.textContent = (lastConfig.course || lastConfig.batch || 'S').charAt(0).toUpperCase();
+        if (contextTitle) contextTitle.textContent = titleParts.join(' · ') || 'Configured Schedule';
+        if (contextSub) contextSub.textContent = `${courseCount} ${courseCount === 1 ? 'course' : 'courses'} selected`;
+        if (exportNavItem) exportNavItem.style.display = 'flex';
+    } else {
+        if (contextCard) contextCard.style.display = 'none';
+        if (emptyCard) emptyCard.style.display = 'flex';
+        if (exportNavItem) exportNavItem.style.display = 'none';
+    }
+}
+
 // Load preferences on startup
 window.addEventListener('DOMContentLoaded', () => {
+    logDeveloperSignature();
     initBatches(); // Ensure batches are populated
 
     const savedBatch = localStorage.getItem('batch');
@@ -1022,6 +1084,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const initParts = [lastConfig.course, lastConfig.section].filter(Boolean);
         const initLabel = initParts.length ? initParts.join('-') : (lastConfig.course || lastConfig.batch || 'Configure');
         openBtn.innerHTML = `${gearSvg} ${initLabel}`;
+        syncScheduleContextUI();
         document.getElementById('empty-state').style.display = 'none';
         document.getElementById('week-grid').style.display = 'grid';
         closeModal();
@@ -1030,6 +1093,7 @@ window.addEventListener('DOMContentLoaded', () => {
         checkForTimetableUpdates();
         checkUpcomingClassesForNotification();
     } else {
+        syncScheduleContextUI();
         // Automatically open configure modal on first load
         openModal();
     }
@@ -1273,6 +1337,105 @@ function formatTimeLabel(timeStr) {
     return m === '00' ? `${h12} ${ampm}` : `${h12}:${m}`;
 }
 
+let swipeGesturesInitialized = false;
+function initMobileSwipeGestures() {
+    const timeline = document.getElementById('mobile-timeline');
+    if (!timeline || swipeGesturesInitialized) return;
+    swipeGesturesInitialized = true;
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchStartTime = 0;
+    let lastSwipeCommitTime = 0;
+    let gestureAxis = null; // 'h' | 'v' | null
+
+    timeline.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchStartTime = Date.now();
+        gestureAxis = null;
+        timeline.style.transition = 'none';
+    }, { passive: true });
+
+    timeline.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+
+        if (!gestureAxis) {
+            const dist = Math.hypot(dx, dy);
+            if (dist > 8) {
+                if (Math.abs(dy) >= Math.abs(dx) * 1.2) {
+                    gestureAxis = 'v';
+                } else if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    gestureAxis = 'h';
+                }
+            }
+        }
+
+        if (gestureAxis === 'h') {
+            if (e.cancelable) e.preventDefault();
+
+            const today = new Date();
+            const todayDow = today.getDay();
+            const todayTtIdx = (todayDow >= 1 && todayDow <= 6) ? todayDow - 1 : 0;
+            const currIdx = mobileSelectedDay === null ? todayTtIdx : mobileSelectedDay;
+
+            const isAtLeftBoundary = (currIdx <= 0 && dx > 0);
+            const isAtRightBoundary = (currIdx >= 5 && dx < 0);
+            const damp = (isAtLeftBoundary || isAtRightBoundary) ? 0.25 : 0.6;
+
+            timeline.style.transform = `translateX(${dx * damp}px)`;
+        }
+    }, { passive: false });
+
+    const finishSwipe = (e) => {
+        if (gestureAxis !== 'h') {
+            gestureAxis = null;
+            return;
+        }
+        gestureAxis = null;
+
+        const touchEndX = e.changedTouches ? e.changedTouches[0].clientX : touchStartX;
+        const dx = touchEndX - touchStartX;
+        const dt = Math.max(1, Date.now() - touchStartTime);
+        const velocity = Math.abs(dx) / dt;
+
+        timeline.style.transition = 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
+        timeline.style.transform = '';
+
+        const now = Date.now();
+        if (now - lastSwipeCommitTime >= 260 && (Math.abs(dx) > 40 || velocity > 0.3)) {
+            const today = new Date();
+            const todayDow = today.getDay();
+            const todayTtIdx = (todayDow >= 1 && todayDow <= 6) ? todayDow - 1 : 0;
+            const currIdx = mobileSelectedDay === null ? todayTtIdx : mobileSelectedDay;
+
+            let nextIdx = currIdx;
+            if (dx < 0 && currIdx < 5) {
+                nextIdx = currIdx + 1;
+            } else if (dx > 0 && currIdx > 0) {
+                nextIdx = currIdx - 1;
+            }
+
+            if (nextIdx !== currIdx) {
+                lastSwipeCommitTime = now;
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(10); } catch (_) {}
+                }
+                mobileSelectedDay = nextIdx;
+                buildMobileWeekStrip();
+                updateMobileDateText(nextIdx);
+                if (lastTimetableData) renderMobileView(lastTimetableData);
+            }
+        }
+    };
+
+    timeline.addEventListener('touchend', finishSwipe, { passive: true });
+    timeline.addEventListener('touchcancel', finishSwipe, { passive: true });
+}
+
 // === Issue #3: Mon-Fri only week strip ===
 function buildMobileWeekStrip() {
     const strip = document.getElementById('mobile-week-strip');
@@ -1370,49 +1533,6 @@ function getCurrentDecimalTime() {
     const now = new Date();
     return now.getHours() + now.getMinutes() / 60;
 }
-
-// === Issue #10: Swipe between days ===
-let touchStartX = 0;
-let touchStartY = 0;
-document.getElementById('mobile-timeline')?.addEventListener('touchstart', (e) => {
-    touchStartX = e.changedTouches[0].screenX;
-    touchStartY = e.changedTouches[0].screenY;
-}, { passive: true });
-
-document.getElementById('mobile-timeline')?.addEventListener('touchend', (e) => {
-    const deltaX = e.changedTouches[0].screenX - touchStartX;
-    const deltaY = e.changedTouches[0].screenY - touchStartY;
-
-    // Only trigger if horizontal swipe is dominant
-    if (Math.abs(deltaX) < 60 || Math.abs(deltaY) > Math.abs(deltaX) * 0.7) return;
-
-    const today = new Date();
-    const todayDow = today.getDay();
-    // Map today to timetable index (Mon=0...Sat=5), Sunday defaults to -1
-    const todayTtIdx = (todayDow >= 1 && todayDow <= 6) ? todayDow - 1 : -1;
-    const currentDay = mobileSelectedDay === null ? todayTtIdx : mobileSelectedDay;
-
-    if (currentDay === -1) {
-        if (deltaX < -60) mobileSelectedDay = 0; // Sunday → first swipe to Monday
-        else return;
-    } else if (deltaX < -60 && currentDay < 5) {
-        // Swipe left → next day
-        mobileSelectedDay = currentDay + 1;
-    } else if (deltaX > 60 && currentDay > 0) {
-        // Swipe right → prev day
-        mobileSelectedDay = currentDay - 1;
-    } else {
-        return; // At boundary, don't re-render
-    }
-
-    const timeline = document.getElementById('mobile-timeline');
-    if (timeline) {
-        timeline.scrollTo({ top: 0 });
-    }
-    buildMobileWeekStrip();
-    updateMobileDateText(mobileSelectedDay);
-    if (lastTimetableData) renderMobileView(lastTimetableData);
-}, { passive: true });
 
 // === Issue #12: Contextual empty states ===
 function getNextClassInfo(timetableData, fromDayIdx) {
@@ -1666,6 +1786,7 @@ function renderMobileView(timetableData) {
 
 // Init mobile UI
 buildMobileWeekStrip();
+initMobileSwipeGestures();
 updateMobileDateText();
 
 // Refresh mobile view every minute to keep current/upcoming accurate & sync if sheet changed (paused when tab hidden)
@@ -1690,8 +1811,11 @@ checkUpcomingClassesForNotification();
     const drawerOverlay = document.getElementById('drawer-overlay');
     const sideDrawer = document.getElementById('side-drawer');
     const openDrawerDesktopBtn = document.getElementById('menu-toggle-btn');
-    const openDrawerMobileBtn = document.getElementById('mobile-menu-btn');
+    const openDrawerMobileBtn = document.getElementById('mobile-drawer-btn');
     const closeDrawerBtn = document.getElementById('close-drawer-btn');
+    const headerSearchBtn = document.getElementById('header-search-btn');
+    const mobileRoomsBtn = document.getElementById('mobile-nav-rooms-btn');
+    const drawerSetupBtn = document.getElementById('drawer-btn-setup');
     const roomsModal = document.getElementById('rooms-modal');
     const closeRoomsModalBtn = document.getElementById('close-rooms-modal-btn');
     const findRoomsBtn = document.getElementById('find-rooms-btn');
@@ -1708,18 +1832,30 @@ checkUpcomingClassesForNotification();
     let cachedRoomsData = null;
 
     function openDrawer() {
+        syncScheduleContextUI();
         drawerOverlay?.classList.add('active');
         drawerOverlay?.setAttribute('aria-hidden', 'false');
+        openDrawerDesktopBtn?.setAttribute('aria-expanded', 'true');
+        openDrawerMobileBtn?.setAttribute('aria-expanded', 'true');
     }
     function closeDrawer() {
         drawerOverlay?.classList.remove('active');
         drawerOverlay?.setAttribute('aria-hidden', 'true');
+        openDrawerDesktopBtn?.setAttribute('aria-expanded', 'false');
+        openDrawerMobileBtn?.setAttribute('aria-expanded', 'false');
     }
 
     openDrawerDesktopBtn?.addEventListener('click', openDrawer);
     openDrawerMobileBtn?.addEventListener('click', openDrawer);
     closeDrawerBtn?.addEventListener('click', closeDrawer);
     drawerOverlay?.addEventListener('click', (e) => { if (e.target === drawerOverlay) closeDrawer(); });
+
+    headerSearchBtn?.addEventListener('click', () => openFacultyModal());
+    mobileRoomsBtn?.addEventListener('click', () => openRoomsModal());
+    drawerSetupBtn?.addEventListener('click', () => {
+        closeDrawer();
+        openModal();
+    });
 
     // Swipe right to dismiss
     let touchStartX = 0;
@@ -2167,19 +2303,8 @@ checkUpcomingClassesForNotification();
         }).join('');
     }
 
-    // Keyboard shortcuts
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            if (drawerOverlay?.classList.contains('active')) { closeDrawer(); return; }
-            if (roomsModal?.classList.contains('active')) { closeRoomsModal(); return; }
-            if (annModal?.classList.contains('active')) { closeAnnModal(); return; }
-            if (facultyModal?.classList.contains('active')) { closeFacultyModal(); return; }
-        }
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-        if (e.key === 'm' || e.key === 'M') {
-            drawerOverlay?.classList.contains('active') ? closeDrawer() : openDrawer();
-        }
-    });
+    window._openRoomsModal = openRoomsModal;
+    window._openFacultyModal = openFacultyModal;
 })();
 
 // === PNG Timetable Exporter ===

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'fast-timetable-v7';
+const CACHE_NAME = 'fast-timetable-v9';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
-  '/style.min.css?v=3.3',
-  '/script.min.js?v=3.3',
+  '/style.min.css?v=3.4',
+  '/script.min.js?v=3.4',
   '/manifest.json',
   '/favicon.ico',
   '/favicon.svg',
@@ -78,7 +78,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navigation: Stale-While-Revalidate with offline index.html fallback
+  // 2. Data binaries (.bin): Network-First with offline cache fallback so updates apply immediately
+  if (url.pathname.startsWith('/data/') && url.pathname.endsWith('.bin')) {
+    event.respondWith(
+      fetchWithTimeout(event.request, 3000)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() =>
+          caches.match(url.pathname).then((cached) => cached || caches.match(event.request, { ignoreSearch: true }))
+        )
+    );
+    return;
+  }
+
+  // 3. Navigation: Stale-While-Revalidate with offline index.html fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(
       caches.match('/index.html').then((cachedResponse) => {
@@ -98,9 +116,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Static assets, schedule .bin files, images: Stale-While-Revalidate
+  // 4. Static assets, images: Stale-While-Revalidate (respecting ?v= query strings)
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
+    caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetchWithTimeout(event.request, 3000)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
