@@ -337,5 +337,65 @@ class TestReconciliationAuditorEdgeCases(unittest.TestCase):
         self.assertEqual(summary["orphaned_slots"], 1)
 
 
+class TestCrossSemesterMatchingHardening(unittest.TestCase):
+    """Covers general matching patterns discovered during Fall 2025 stress testing."""
+
+    def test_slash_combined_section_translation(self):
+        info_ai = sfs.translate_section_code("BAI-3A/C", year=2025, season="fall")
+        self.assertEqual(info_ai["batch"], "BS 24 AI")
+        self.assertEqual(info_ai["timetable_section"], "AI-A/C")
+
+        info_cy = sfs.translate_section_code("BCY-7B/D", year=2025, season="fall")
+        self.assertEqual(info_cy["batch"], "BS 22 CY")
+        self.assertEqual(info_cy["timetable_section"], "CY-B/D")
+
+    def test_initial_and_muhammad_spelling_normalization(self):
+        norm_m, toks_m = sfs.normalize_person_name("Dr.  M. Asif Naeem")
+        self.assertEqual(norm_m, "muhammad asif naeem")
+        self.assertEqual(toks_m, ["muhammad", "asif", "naeem"])
+
+        norm_typo, _ = sfs.normalize_person_name("Dr. Muhamamd Bilal")
+        self.assertEqual(norm_typo, "muhammad bilal")
+
+    def test_non_parenthetical_elective_suffix_stripped(self):
+        subj = sfs.resolve_canonical_subject("Deep Learning DS Elective-II (DS)", "CS-4045", is_lab=False)
+        self.assertEqual(subj, "Deep Learn")
+
+    def test_subject_aliases_and_slash_section_fallback_in_query(self):
+        conn_t = sqlite3.connect(":memory:")
+        conn_t.row_factory = sqlite3.Row
+        conn_l = sqlite3.connect(":memory:")
+        conn_l.row_factory = sqlite3.Row
+        for conn, col in ((conn_t, "CLASSROOM"), (conn_l, "LAB")):
+            conn.execute(f"""
+                CREATE TABLE timetable (
+                    ID INTEGER PRIMARY KEY, DAY TEXT, START_TIME TEXT, END_TIME TEXT,
+                    SUBJECT TEXT, {col} TEXT, SECTION TEXT, BATCH TEXT, STATUS TEXT
+                )
+            """)
+        conn_t.execute(
+            "INSERT INTO timetable VALUES (1, 'Monday', '08:30', '09:50', 'KRR', 'C-301', 'AI-A', 'BS 23 AI', NULL)"
+        )
+        conn_t.execute(
+            "INSERT INTO timetable VALUES (2, 'Tuesday', '10:00', '11:20', 'Data St', 'C-302', 'AI-A', 'BS 24 AI', NULL)"
+        )
+        conn_t.commit()
+        try:
+            krr_rows, _ = sfs._query_timetable_slots(
+                conn_t.cursor(), conn_l.cursor(), "BS 23 AI", "AI-A", "Knowl Rep", False
+            )
+            self.assertEqual(len(krr_rows), 1)
+            self.assertEqual(krr_rows[0]["SUBJECT"], "KRR")
+
+            slash_rows, _ = sfs._query_timetable_slots(
+                conn_t.cursor(), conn_l.cursor(), "BS 24 AI", "AI-A/C", "Data St", False
+            )
+            self.assertEqual(len(slash_rows), 1)
+            self.assertEqual(slash_rows[0]["SECTION"], "AI-A")
+        finally:
+            conn_t.close()
+            conn_l.close()
+
+
 if __name__ == "__main__":
     unittest.main()
