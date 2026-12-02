@@ -333,7 +333,6 @@ CANONICAL_SUBJECT_MAP = {
     "database systems lab": "DB Lab",
     "operating systems lab": "OS Lab",
     "computer networks lab": "Comp Net Lab",
-    "network security lab": "Net Sec Lab",
     "software construction & development lab": "S/w Const Lab",
     "software construction and development lab": "S/w Const Lab",
     "software construction and development - lab": "S/w Const Lab",
@@ -344,35 +343,11 @@ CANONICAL_SUBJECT_MAP = {
     "data warehousing & bi lab": "Data Ware & BI Lab",
     "functional english lab": "Func Eng Lab",
     "programming for ai lab": "Prog for AI Lab",
-    "programming for artificial intelligence lab": "Prog for AI Lab",
     "programing for ai lab": "Prog for AI Lab",
     "prgramming for ai lab": "Prog for AI Lab",
-    "computer vision lab": "Comp Vision Lab",
-    "secure software design lab": "Sec S/w Design Lab",
     "security operations and administration lab": "Sec Ops",
     "security operations & administration lab": "Sec Ops",
     "vulnerability assessment lab": "Vulnerability Assesment Lab",
-
-    # Additional Theory Courses across terms
-    "programming for artificial intelligence": "Prog for AI",
-    "applied machine learning for cyber security": "App ML",
-    "high performance computing with gpus": "HPC",
-    "ethical hacking concept and practices": "Ethical Hack",
-    "ethical hacking concepts and practices": "Ethical Hack",
-    "blockchain and its application": "Blockchain",
-    "blockchain and its applications": "Blockchain",
-    "data mining": "Data Mining",
-    "user experience engineering": "User Exp",
-    "computer vision": "Comp Vision",
-    "reinforcement learning": "Reinf Learning",
-    "business process engineering": "Busi Proc Engg",
-    "numerical computing": "Numerical",
-    "technology management": "Tech Mgt",
-    "organizational behaviour and leadership": "Org Behavior",
-    "organizational behavior and leadership": "Org Behavior",
-    "advanced digital forensics": "Adv Digital Forensics",
-    "network security": "Net Sec",
-    "secure software design": "Sec S/w Design",
 
     # Graduate / MS Courses
     "applied programming": "Applied Programming MS",
@@ -394,30 +369,11 @@ CANONICAL_SUBJECT_MAP = {
     "engineering ai-based software": "Engg AI",
     "securing cloud computing": "Securing Cloud",
     "machine learning for cyber security": "CY & Net Security",
-    "machine learning for data science": "ML for DS",
     "stat. & mathematical methods for data science": "Stat & Math",
     "data science tools and techniques": "DS Tools & Tech",
     "advanced topics in generative ai": "Adv Topics in Gen AI",
     "uhq_i&ii": "UHQ-I & II",
     "uhq-i&ii": "UHQ-I & II"
-}
-
-# Fallback aliases checked ONLY when primary canonical subject returns zero timetable slots
-SUBJECT_ALIASES = {
-    "Applied Programming MS": ("App Prog",),
-    "Applied Info Sec": ("App Info Sec",),
-    "Knowl Rep": ("KRR",),
-    "Data Ware & BI": ("DW&BI",),
-    "Data Ware & BI Lab": ("DW&BI Lab",),
-    "S/w Quality Engg": ("S/w Qual Engg",),
-    "Adv Quality Assur": ("Adv Qual Assur",),
-    "Embed Robo": ("Embedded Robo",),
-    "Adv Topics in Gen AI": ("Adv Gen AI",),
-    "DS Tools & Tech": ("Data Sci Tools & Tech",),
-    "Math Foundations of AI": ("Math Found of AI",),
-    "Deep Learn": ("Deep Learning",),
-    "Secure Sys": ("Sec S/w Design",),
-    "Web Prog": ("Web",),
 }
 
 # =============================================================================
@@ -454,15 +410,8 @@ def normalize_person_name(name: str) -> Tuple[str, List[str]]:
             break
             
     cleaned = re.sub(r'[^a-zA-Z\s]', '', cleaned).lower()
-    norm_tokens = []
-    for t in cleaned.split():
-        if not t:
-            continue
-        if t in ("m", "md", "mohd", "muhamamd", "mohammad", "mohammed", "muhammed"):
-            norm_tokens.append("muhammad")
-        else:
-            norm_tokens.append(t)
-    return " ".join(norm_tokens), norm_tokens
+    tokens = [t for t in cleaned.split() if len(t) > 0]
+    return " ".join(tokens), tokens
 
 def levenshtein_distance(s1: str, s2: str) -> int:
     """Computes exact Wagner-Fischer edit distance."""
@@ -720,23 +669,21 @@ def translate_section_code(raw_sec: str, year: int = 2026, season: str = "fall")
         "discipline": None
     }
     
-    # 1. Undergraduate regex: B<DISC>-<SEM><SEC>[/<CO_SEC>][<SUB>]
-    m_bs = re.match(r'^B([A-Z]{2,3})-(\d)([A-Z])(?:/([A-Z]))?(\d)?$', sec, re.IGNORECASE)
+    # 1. Undergraduate regex: B<DISC>-<SEM><SEC>[<SUB>]
+    m_bs = re.match(r'^B([A-Z]{2,3})-(\d)([A-Z])(\d)?$', sec, re.IGNORECASE)
     if m_bs:
         disc = m_bs.group(1).upper()
         sem = int(m_bs.group(2))
         sec_letter = m_bs.group(3).upper()
-        slash_suffix = m_bs.group(4).upper() if m_bs.group(4) else None
-        sec_code = f"{sec_letter}/{slash_suffix}" if slash_suffix else sec_letter
-
+        
         season_lower = (season or "fall").lower().strip()
         base_year = (year % 100) if season_lower == "fall" else ((year % 100) - 1)
         batch_year = base_year - ((sem - 1) // 2)
-
+        
         result["is_undergraduate"] = True
         result["semester"] = sem
         result["discipline"] = disc
-
+        
         # Special case: BSR-7A -> BS Robotics mapped to CS-Robo under BS 23 CS
         if disc == "SR":
             result["batch"] = f"BS {batch_year} CS"
@@ -746,11 +693,11 @@ def translate_section_code(raw_sec: str, year: int = 2026, season: str = "fall")
         # Repeats (Semester >= 8)
         if sem >= 9:
             result["batch"] = "BS Repeat Courses"
-            result["timetable_section"] = f"{disc}-{sec_code}"
+            result["timetable_section"] = f"{disc}-{sec_letter}"
             return result
 
         result["batch"] = f"BS {batch_year} {disc}"
-        result["timetable_section"] = f"{disc}-{sec_code}"
+        result["timetable_section"] = f"{disc}-{sec_letter}"
         return result
 
     # 2. Graduate / MS Programs: MCS-A, MSE-A, MAI-A, MCI-A, MDS-A, MCY-A, MS-AIHS-A, MS-A, etc.
@@ -829,7 +776,6 @@ def resolve_canonical_subject(course_title: str, course_code: str = "", is_lab: 
 
     clean_title = re.sub(r'\(.*?\)', '', raw_title).strip()
     clean_title = re.sub(r'\s+for\s+Batch-.*$', '', clean_title, flags=re.IGNORECASE).strip()
-    clean_title = re.sub(r'\b(?:cs|ds|ai|cy|se|ss|mg)?\s*elective[\-\s]*(?:[ivx]+|\d+)\b', '', clean_title, flags=re.IGNORECASE).strip()
     clean_title = re.sub(r'\s+', ' ', clean_title).lower()
 
     if is_lab and not clean_title.endswith("lab"):
@@ -1252,7 +1198,7 @@ def _build_subject_sql_condition(
     return subj_cond, subj_params, blank_cond, blank_params
 
 
-def _query_timetable_slots_single(
+def _query_timetable_slots(
     cur_theory: sqlite3.Cursor,
     cur_lab: sqlite3.Cursor,
     b_name: str,
@@ -1261,7 +1207,7 @@ def _query_timetable_slots_single(
     is_lab: bool
 ) -> Tuple[List[sqlite3.Row], bool]:
     """
-    Executes the core batch -> repeat -> MS/PhD -> batch-agnostic cascade for a single (sec_name, canonical_subj).
+    Shared slot resolution cascade used by both full Excel ingestion and continuous DB sync.
     Strictly isolates Theory vs Lab databases (Issue 10).
     """
     if not canonical_subj:
@@ -1353,44 +1299,6 @@ def _query_timetable_slots_single(
         fetched = target_cursor.fetchall()
         if fetched:
             return fetched, actual_lab
-
-    return [], is_lab
-
-
-def _query_timetable_slots(
-    cur_theory: sqlite3.Cursor,
-    cur_lab: sqlite3.Cursor,
-    b_name: str,
-    sec_name: str,
-    canonical_subj: str,
-    is_lab: bool
-) -> Tuple[List[sqlite3.Row], bool]:
-    """
-    Shared slot resolution cascade used by both full Excel ingestion and continuous DB sync.
-    Cascades cleanly across primary section/canonical subject, stripped slash-section fallback,
-    and institutional SUBJECT_ALIASES fallback when zero slots match primary.
-    """
-    if not canonical_subj:
-        return [], is_lab
-
-    section_candidates = [sec_name] if sec_name else [""]
-    if sec_name and "/" in sec_name:
-        base_sec = sec_name.split("/", 1)[0].strip()
-        if base_sec and base_sec not in section_candidates:
-            section_candidates.append(base_sec)
-
-    subj_candidates = [canonical_subj]
-    for alias in SUBJECT_ALIASES.get(canonical_subj, ()):
-        if alias and alias not in subj_candidates:
-            subj_candidates.append(alias)
-
-    for subj_try in subj_candidates:
-        for sec_try in section_candidates:
-            rows, res_lab = _query_timetable_slots_single(
-                cur_theory, cur_lab, b_name, sec_try, subj_try, is_lab
-            )
-            if rows:
-                return rows, res_lab
 
     return [], is_lab
 
