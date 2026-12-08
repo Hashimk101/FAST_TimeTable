@@ -16,6 +16,7 @@ A fast, offline-first, edge-cached timetable application and automated schedule 
 ## What It Does
 
 - **For Students:** Serves pre-compiled, edge-cached timetable data from Vercel's Global CDN with an offline-first Service Worker (`frontend/sw.js`). Filtering, weekly grid / mobile agenda rendering, **Find Free Rooms**, **Announcement Mode**, **Faculty Directory**, **PNG Export**, and **Class Alerts** all run 100% client-side with zero backend compute.
+- **Privacy-First Analytics:** Uses a minimal, NAT-immune daily ping (`tt_uid` UUID in `localStorage`) via a same-origin `/pulse` proxy without loading third-party SDK bundles (`0 KB` extra JS SDK) and without collecting screen size, timezone, language, cookies, or personal/course data.
 - **For Administrators & Faculty:** Automatically syncs the university's master Google Sheet and Course Allocation `.xlsx` workbook via GitHub Actions (`.github/workflows/sync.yml`), normalizes theory/lab schedules into SQLite, regenerates `frontend/data/*.bin`, and reconciles faculty schedules in Supabase PostgreSQL (`sync_faculty_to_supabase.py`).
 
 ---

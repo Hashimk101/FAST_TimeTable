@@ -1,9 +1,9 @@
-const CACHE_NAME = 'fast-timetable-v10';
+const CACHE_NAME = 'fast-timetable-v11';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/style.min.css?v=3.4',
-  '/script.min.js?v=3.5',
+  '/script.min.js?v=3.6',
   '/manifest.json',
   '/favicon.ico',
   '/favicon.svg',

@@ -2471,15 +2471,52 @@ if ('serviceWorker' in navigator) {
     });
 }
 
-// === NAT-Immune Daily Analytics (PostHog via /pulse reverse proxy) ===
+// === NAT-Immune Minimal Privacy Analytics (PostHog via /pulse proxy, no array.js) ===
 const POSTHOG_PROJECT_TOKEN = 'phc_wD5c9ueutP8uZqodGcY4za2gzw7VLSW3zbA4YwGZ927W';
 const POSTHOG_ALLOWED_HOST = 'fast-time-table-sable.vercel.app';
-let postHogLoaded = false;
-let postHogInitStarted = false;
+let analyticsPingInFlight = false;
 
-function safeGetStorage(key) {
+function safeGetStorage(key, storage = localStorage) {
     try {
-        return localStorage.getItem(key);
+        return storage.getItem(key);
+    } catch (_) {
+        return null;
+    }
+}
+
+function generateUuidV4() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+    return null;
+}
+
+function getOrCreateVisitorId() {
+    const existing = safeGetStorage('tt_uid');
+    if (existing && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existing)) {
+        return existing;
+    }
+    const fresh = generateUuidV4();
+    if (fresh) safeSetStorage('tt_uid', fresh);
+    return fresh;
+}
+
+function getOrCreateSessionId() {
+    try {
+        let sid = safeGetStorage('tt_sid', sessionStorage);
+        if (!sid) {
+            sid = generateUuidV4();
+            if (sid) sessionStorage.setItem('tt_sid', sid);
+        }
+        return sid;
     } catch (_) {
         return null;
     }
@@ -2502,67 +2539,59 @@ function isAutomatedCrawler() {
     }
 }
 
-function captureDailyPostHogPageview(phInstance) {
+async function captureDailyPostHogPageview() {
+    if (analyticsPingInFlight) return;
     try {
         if (window.location.hostname !== POSTHOG_ALLOWED_HOST) return;
         if (navigator.onLine === false || isAutomatedCrawler()) return;
+
         const today = getKarachiDateString();
         if (safeGetStorage('tt_ph_last_day') === today) return;
 
-        const ph = phInstance || window.posthog;
-        if (!ph || typeof ph.capture !== 'function') {
-            initPostHogAnalytics();
-            return;
-        }
+        const visitorId = getOrCreateVisitorId();
+        if (!visitorId) return;
 
-        ph.capture('$pageview');
-        safeSetStorage('tt_ph_last_day', today);
+        analyticsPingInFlight = true;
+        const sessionId = getOrCreateSessionId();
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+
+        const props = {
+            $current_url: `${window.location.origin}${window.location.pathname}`,
+            $process_person_profile: false
+        };
+        if (sessionId) props.$session_id = sessionId;
+
+        const res = await fetch('/pulse/i/v0/e/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            signal: controller ? controller.signal : undefined,
+            body: JSON.stringify({
+                api_key: POSTHOG_PROJECT_TOKEN,
+                event: '$pageview',
+                distinct_id: visitorId,
+                properties: props
+            })
+        });
+        if (timeoutId) clearTimeout(timeoutId);
+
+        if (res.ok) {
+            safeSetStorage('tt_ph_last_day', today);
+        }
     } catch (_) {
         // Fail silently; analytics must never impact timetable UX
+    } finally {
+        analyticsPingInFlight = false;
     }
-}
-
-function initPostHogAnalytics() {
-    if (postHogInitStarted || postHogLoaded) return;
-    if (window.location.hostname !== POSTHOG_ALLOWED_HOST) return;
-    if (navigator.onLine === false || isAutomatedCrawler()) return;
-
-    postHogInitStarted = true;
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = '/pulse/static/array.js';
-    script.onload = () => {
-        try {
-            if (!window.posthog || typeof window.posthog.init !== 'function') return;
-            window.posthog.init(POSTHOG_PROJECT_TOKEN, {
-                api_host: '/pulse',
-                ui_host: 'https://us.posthog.com',
-                person_profiles: 'identified_only',
-                autocapture: false,
-                capture_pageview: false,
-                capture_pageleave: false,
-                disable_session_recording: true,
-                disable_surveys: true,
-                disable_external_dependency_loading: true,
-                loaded: (ph) => {
-                    postHogLoaded = true;
-                    captureDailyPostHogPageview(ph);
-                }
-            });
-        } catch (_) {}
-    };
-    script.onerror = () => {
-        postHogInitStarted = false;
-    };
-    document.head.appendChild(script);
 }
 
 function schedulePostHogInit() {
     if (window.location.hostname !== POSTHOG_ALLOWED_HOST) return;
     if (typeof window.requestIdleCallback === 'function') {
-        window.requestIdleCallback(() => initPostHogAnalytics(), { timeout: 2000 });
+        window.requestIdleCallback(() => captureDailyPostHogPageview(), { timeout: 2000 });
     } else {
-        setTimeout(initPostHogAnalytics, 1500);
+        setTimeout(captureDailyPostHogPageview, 1500);
     }
 }
 
