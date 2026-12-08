@@ -1103,16 +1103,21 @@ window.addEventListener('DOMContentLoaded', () => {
         // Automatically open configure modal on first load
         openModal();
     }
+    schedulePostHogInit();
 });
 
 // Re-check on tab focus / visibility change
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
         checkForTimetableUpdates();
+        captureDailyPostHogPageview();
     }
 });
 window.addEventListener('focus', () => {
     checkForTimetableUpdates();
+});
+window.addEventListener('online', () => {
+    captureDailyPostHogPageview();
 });
 
 function getSubjectColor(subject) {
@@ -2464,5 +2469,100 @@ if ('serviceWorker' in navigator) {
                 console.log('Service Worker registration failed:', err);
             });
     });
+}
+
+// === NAT-Immune Daily Analytics (PostHog via /pulse reverse proxy) ===
+const POSTHOG_PROJECT_TOKEN = 'phc_wD5c9ueutP8uZqodGcY4za2gzw7VLSW3zbA4YwGZ927W';
+const POSTHOG_ALLOWED_HOST = 'fast-time-table-sable.vercel.app';
+let postHogLoaded = false;
+let postHogInitStarted = false;
+
+function safeGetStorage(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch (_) {
+        return null;
+    }
+}
+
+function getKarachiDateString() {
+    try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+    } catch (_) {
+        return new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+    }
+}
+
+function isAutomatedCrawler() {
+    try {
+        if (navigator.webdriver) return true;
+        return /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent || '');
+    } catch (_) {
+        return false;
+    }
+}
+
+function captureDailyPostHogPageview(phInstance) {
+    try {
+        if (window.location.hostname !== POSTHOG_ALLOWED_HOST) return;
+        if (navigator.onLine === false || isAutomatedCrawler()) return;
+        const today = getKarachiDateString();
+        if (safeGetStorage('tt_ph_last_day') === today) return;
+
+        const ph = phInstance || window.posthog;
+        if (!ph || typeof ph.capture !== 'function') {
+            initPostHogAnalytics();
+            return;
+        }
+
+        ph.capture('$pageview');
+        safeSetStorage('tt_ph_last_day', today);
+    } catch (_) {
+        // Fail silently; analytics must never impact timetable UX
+    }
+}
+
+function initPostHogAnalytics() {
+    if (postHogInitStarted || postHogLoaded) return;
+    if (window.location.hostname !== POSTHOG_ALLOWED_HOST) return;
+    if (navigator.onLine === false || isAutomatedCrawler()) return;
+
+    postHogInitStarted = true;
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = '/pulse/static/array.js';
+    script.onload = () => {
+        try {
+            if (!window.posthog || typeof window.posthog.init !== 'function') return;
+            window.posthog.init(POSTHOG_PROJECT_TOKEN, {
+                api_host: '/pulse',
+                ui_host: 'https://us.posthog.com',
+                person_profiles: 'identified_only',
+                autocapture: false,
+                capture_pageview: false,
+                capture_pageleave: false,
+                disable_session_recording: true,
+                disable_surveys: true,
+                disable_external_dependency_loading: true,
+                loaded: (ph) => {
+                    postHogLoaded = true;
+                    captureDailyPostHogPageview(ph);
+                }
+            });
+        } catch (_) {}
+    };
+    script.onerror = () => {
+        postHogInitStarted = false;
+    };
+    document.head.appendChild(script);
+}
+
+function schedulePostHogInit() {
+    if (window.location.hostname !== POSTHOG_ALLOWED_HOST) return;
+    if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(() => initPostHogAnalytics(), { timeout: 2000 });
+    } else {
+        setTimeout(initPostHogAnalytics, 1500);
+    }
 }
 
