@@ -8,6 +8,10 @@
       "destination": "https://us-assets.i.posthog.com/static/:path*"
     },
     {
+      "source": "/pulse/:path*/",
+      "destination": "https://us.i.posthog.com/:path*/"
+    },
+    {
       "source": "/pulse/:path*",
       "destination": "https://us.i.posthog.com/:path*"
     }
