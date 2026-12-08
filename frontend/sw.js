@@ -1,9 +1,9 @@
-const CACHE_NAME = 'fast-timetable-v9';
+const CACHE_NAME = 'fast-timetable-v10';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/style.min.css?v=3.4',
-  '/script.min.js?v=3.4',
+  '/script.min.js?v=3.5',
   '/manifest.json',
   '/favicon.ico',
   '/favicon.svg',
@@ -60,7 +60,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
   // Don't intercept analytics or external requests
-  if (url.origin !== location.origin || url.pathname.startsWith('/_vercel')) return;
+  if (url.origin !== location.origin || url.pathname.startsWith('/_vercel') || url.pathname.startsWith('/pulse')) return;
 
   // 1. Version check: Network-First with fast 1500ms timeout
   if (url.pathname.includes('version.json')) {
